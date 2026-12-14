@@ -2,7 +2,7 @@
 
 <img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=6,11,20&height=160&section=header&text=virtflux&fontSize=60&fontColor=fff&animation=fadeIn&fontAlignY=38&desc=Virtflux%20is%20an%20alpha-stage%20AI%20project%20that%20provides%20Image%20Analysis%2C%20Image...&descAlignY=60&descSize=14" width="100%"/>
 
-<img src="https://skillicons.dev/icons?i=py,html,flask&theme=dark" alt="Tech stack"/>
+<img src="https://skillicons.dev/icons?i=py,html,fastapi&theme=dark" alt="Tech stack"/>
 
 </div>
 
@@ -10,42 +10,35 @@
 **Owner:** [0xfunboy](https://github.com/0xfunboy)
 
 ## **Overview**
-Virtflux is an alpha-stage AI project that provides the following functionalities:
 
-- **Image Analysis:** Analyze images using BLIP and OmniParser pipelines.
-- **Image Generation:** Generate images using Stable Diffusion 2.1, FLUX Schnell, or Dreamlike Photoreal 2.0.
-- **Text-to-Speech (TTS):** Convert text to speech using either the system's voice (pyttsx3) or Transformers TTS pipelines.
+Virtflux is an experimental Python app for image analysis, image generation
+and speech synthesis. The [FastAPI server](scripts/api_server.py) exposes
+three model workflows.
 
-The FastAPI server runs on **port 2727**, while a separate static frontend is served on **port 2780**.
+| Request | Model options | Result |
+| --- | --- | --- |
+| `POST /analyze` | `blip-large`, `opt-2.7b` (BLIP-2), `donut-base` | Image caption or document text. Donut requires a task prompt. |
+| `POST /generate` | `sd21`, `flux`, `dreamlike` | PNG from Stable Diffusion 2.1, FLUX.1 Schnell or Dreamlike Photoreal 2.0 |
+| `GET /tts` | Kokoro | WAV by default, or MP3 with `fmt=mp3` and FFmpeg installed |
 
----
+The [static frontend](frontend/index.html) and the API run on separate
+ports. Generated files go to `outputs/` and `outputs/tts/`. The server
+publishes those directories under `/files`.
+
 ## **Project Structure**
-```
+
+```text
 virtflux/
-├── .env                 # Environment variables (do not commit)
-├── .gitignore           # Files and folders to ignore in Git
-├── README.md            # This file
-│
-├── flux_projects/
-│   ├── frontend/        # Static frontend files
-│   │   ├── index.html
-│   │   ├── documentation.html
-│   │   └── docs/
-│   │       └── index.html  # Swagger docs proxy page (iframe)
-│   │
-│   ├── inputs/          # Input test files (e.g., test images)
-│   ├── outputs/         # Generated output files (images, audio, etc.)
-│   │   └── tts/         # Text-to-Speech output directory
-│   │
-│   ├── scripts/         # Backend and test scripts
-│   │   ├── api_server.py  # FastAPI server
-│   │   └── test/
-│   │       ├── stabled21_test.py
-│   │       ├── tts_test.py
-│   │       └── vision_ocr_caption.py
+├── frontend/            # Static interface
+├── scripts/
+│   ├── api_server.py    # FastAPI routes and model loaders
+│   └── test/            # Individual pipeline experiments
+└── outputs/             # Created as needed
+    └── tts/             # Generated audio
 ```
 
 ---
+
 ## **Installation**
 ### **1. Clone the Repository**
 ```bash
@@ -63,29 +56,40 @@ source venv/bin/activate  # On Windows use `venv\Scripts\activate`
 ```bash
 pip install --upgrade pip
 pip install torch torchvision torchaudio --extra-index-url https://download.pytorch.org/whl/cu118
-pip install diffusers transformers accelerate xformers fastapi uvicorn pillow pyttsx3 soundfile
+pip install diffusers transformers accelerate xformers fastapi uvicorn pillow
+pip install python-dotenv python-multipart psutil numpy soundfile pydub 'kokoro>=0.8.4'
 ```
 
 ### **4. Create a `.env` File**
-Copy the provided `.env` file and replace the placeholder values with your actual secrets.
+Create a local `.env` in the repository root. Set `PUBLIC_IP=127.0.0.1`,
+`API_PORT=2727` and `FRONTEND_PORT=2080`. Use a dedicated local test value
+for `API_TOKEN`. Keep any model access credentials private.
+
+> **Local development only.** The frontend receives the API token from
+> `/config`. Keep the service on loopback and use non-sensitive test files.
 
 ---
+
 ## **Running the Application**
-### **Start the FastAPI Server**
-```bash
-cd flux_projects/scripts
-python3 api_server.py
-```
-The API server will run on `http://0.0.0.0:2727` and expose the Swagger docs at `http://x.x.x.x:2727/docs`.
 
-### **Start the Frontend Static Server (Optional)**
+Start the API from the repository root. Invoking Uvicorn directly avoids the
+script’s built-in port cleanup, which can stop existing processes.
+
 ```bash
-cd ../frontend
-python3 -m http.server 2780
+python3 -m uvicorn scripts.api_server:app --host 127.0.0.1 --port 2727
 ```
-Access the frontend at `http://x.x.x.x:2780/index.html`.
+
+Open [the API documentation](http://127.0.0.1:2727/docs) to inspect request
+fields. For the optional frontend, use a second terminal at the repository root.
+
+```bash
+python3 -m http.server 2080 --bind 127.0.0.1 --directory frontend
+```
+
+Open [the browser interface](http://127.0.0.1:2080/).
 
 ---
+
 ## **License**
 Previously released GPL-covered code retains its **GPL v3.0** permissions. See the [GPL text](LICENSES/GPL-3.0.txt) and [LICENSING.md](LICENSING.md) for the separate, limited scope of the non-commercial document.
 
@@ -110,4 +114,3 @@ Previously released GPL-covered code retains its **GPL v3.0** permissions. See t
 ## **Notes**
 - **This is an alpha release.** Use with caution in production environments.
 - Report issues and contribute via [GitHub Issues](https://github.com/0xfunboy/virtflux/issues).
-
